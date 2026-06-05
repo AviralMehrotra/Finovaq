@@ -84,6 +84,7 @@ export async function getCurrentUser() {
         email: true,
         name: true,
         createdAt: true,
+        currency: true,
       },
     });
     return user;

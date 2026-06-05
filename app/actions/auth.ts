@@ -119,7 +119,7 @@ export async function logoutAction() {
   return { success: true };
 }
 
-export async function updateUserAction(data: { name: string; email: string; password?: string }) {
+export async function updateUserAction(data: { name: string; email: string; currency?: string; password?: string }) {
   const session = await getSession();
   if (!session) {
     return { success: false, error: "Unauthorized" };
@@ -129,6 +129,7 @@ export async function updateUserAction(data: { name: string; email: string; pass
     const updateData: any = {
       name: data.name,
       email: data.email,
+      currency: data.currency || "USD",
     };
 
     if (data.password && data.password.trim()) {

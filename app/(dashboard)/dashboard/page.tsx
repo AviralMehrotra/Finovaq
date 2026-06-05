@@ -3,17 +3,17 @@ import SpendingChart from "./_components/spending-chart";
 import DistributionChart from "./_components/distribution-chart";
 import { Card } from "@/components/ui/card";
 import { ArrowUpRight, ArrowDownRight, Calendar, ShoppingBag, CreditCard, ShieldAlert } from "lucide-react";
+import { formatCurrency as formatCurrencyUtil } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const stats = await getDashboardStatsAction();
 
+  const currency = stats.currency || "USD";
+
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(val);
+    return formatCurrencyUtil(val, currency);
   };
 
   const isSavingOnTrack = stats.budgetAmount > 0 ? stats.totalSpending <= stats.budgetAmount : true;
@@ -177,12 +177,12 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Spending Area Chart */}
         <div className="lg:col-span-8">
-          <SpendingChart data={stats.chartData} currentMonth="October" prevMonth="September" />
+          <SpendingChart data={stats.chartData} currentMonth="October" prevMonth="September" currency={currency} />
         </div>
 
         {/* Category Donut Chart */}
         <div className="lg:col-span-4">
-          <DistributionChart data={stats.distribution} totalSpending={stats.totalSpending} />
+          <DistributionChart data={stats.distribution} totalSpending={stats.totalSpending} currency={currency} />
         </div>
       </div>
     </div>

@@ -18,22 +18,21 @@ interface ChartDataPoint {
   previous: number;
 }
 
+import { formatCurrency } from "@/lib/currency";
+
 interface SpendingChartProps {
   data: ChartDataPoint[];
   currentMonth: string;
   prevMonth: string;
+  currency?: string;
 }
 
-export default function SpendingChart({ data, currentMonth, prevMonth }: SpendingChartProps) {
+export default function SpendingChart({ data, currentMonth, prevMonth, currency = "USD" }: SpendingChartProps) {
   const [selectedMonth, setSelectedMonth] = useState<"current" | "previous">("current");
 
   // Format currency in tooltips
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(val);
+  const displayPrice = (val: number) => {
+    return formatCurrency(val, currency);
   };
 
   return (
@@ -95,7 +94,9 @@ export default function SpendingChart({ data, currentMonth, prevMonth }: Spendin
               axisLine={false}
               tickMargin={12}
               tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              tickFormatter={(val) => `$${val}`}
+              tickFormatter={(val) => {
+                return formatCurrency(val, currency).split(".")[0];
+              }}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -105,7 +106,7 @@ export default function SpendingChart({ data, currentMonth, prevMonth }: Spendin
                     <div className="bg-white/95 dark:bg-zinc-950/95 border border-slate-200 dark:border-zinc-800 p-3 rounded-xl shadow-lg backdrop-blur-sm text-xs space-y-1">
                       <p className="font-bold text-slate-800 dark:text-zinc-200">{dataPoint.dayLabel}</p>
                       <p className="text-primary font-semibold">
-                        Spending: {formatCurrency(selectedMonth === "current" ? dataPoint.current : dataPoint.previous)}
+                        Spending: {displayPrice(selectedMonth === "current" ? dataPoint.current : dataPoint.previous)}
                       </p>
                     </div>
                   );

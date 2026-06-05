@@ -85,6 +85,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
           total,
           totalPages,
         }}
+        currency={user.currency || "USD"}
       />
     </div>
   );

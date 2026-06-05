@@ -73,6 +73,7 @@ export default async function AddExpensePage() {
         recentExpenses={recentExpenses}
         budgetAmount={budgetAmount}
         totalSpending={totalSpending}
+        currency={user.currency || "USD"}
       />
     </div>
   );

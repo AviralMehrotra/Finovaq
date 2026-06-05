@@ -13,6 +13,7 @@ model User {
   name      String
   createdAt DateTime  @default(now())
   password  String
+  currency  String    @default("USD")
   budgets   Budget[]
   expenses  Expense[]
 }

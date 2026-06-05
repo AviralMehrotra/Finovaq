@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { CheckCircle2, AlertCircle, Loader2, Sparkles, Receipt } from "lucide-react";
+import { formatCurrency, getCurrencySymbol } from "@/lib/currency";
 
 interface Category {
   id: string;
@@ -30,6 +31,7 @@ interface ExpenseFormClientProps {
   recentExpenses: RecentExpense[];
   budgetAmount: number;
   totalSpending: number;
+  currency?: string;
 }
 
 export default function ExpenseFormClient({
@@ -37,6 +39,7 @@ export default function ExpenseFormClient({
   recentExpenses,
   budgetAmount,
   totalSpending,
+  currency = "USD",
 }: ExpenseFormClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -163,8 +166,8 @@ export default function ExpenseFormClient({
               Transaction Amount
             </label>
             <div className="relative flex items-center">
-              <span className="absolute left-0 text-5xl font-black text-slate-300 dark:text-zinc-700">
-                $
+              <span className="absolute left-0 text-5xl font-black text-slate-300 dark:text-zinc-700 select-none">
+                {getCurrencySymbol(currency)}
               </span>
               <Input
                 type="text"
@@ -172,7 +175,8 @@ export default function ExpenseFormClient({
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
                 required
-                className="pl-8 border-none bg-transparent text-5xl font-black text-slate-900 dark:text-white focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-slate-200 dark:placeholder:text-zinc-800 w-full h-16"
+                className="border-none bg-transparent text-5xl font-black text-slate-900 dark:text-white focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-slate-200 dark:placeholder:text-zinc-800 w-full h-16"
+                style={{ paddingLeft: `${Math.max(1.2, getCurrencySymbol(currency).length) * 1.5}rem` }}
               />
             </div>
             {isValidCurrency && (
@@ -284,7 +288,7 @@ export default function ExpenseFormClient({
           <p className="text-sm text-primary-foreground/90 font-medium leading-relaxed">
             {inputAmount > 0 ? (
               <>
-                Adding this <span className="font-bold text-white">${inputAmount.toFixed(2)}</span> will
+                Adding this <span className="font-bold text-white">{formatCurrency(inputAmount, currency)}</span> will
                 place your <span className="font-bold text-white">{selectedCategoryName}</span> spending
                 at{" "}
                 <span className="font-bold text-white">
@@ -339,7 +343,7 @@ export default function ExpenseFormClient({
                   </div>
                 </div>
                 <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                  -${exp.amount.toFixed(2)}
+                  -{formatCurrency(exp.amount, currency)}
                 </span>
               </div>
             ))}

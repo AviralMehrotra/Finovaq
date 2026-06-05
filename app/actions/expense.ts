@@ -216,7 +216,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
     // Fetch current user details
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true },
+      select: { name: true, currency: true },
     });
 
     // Fetch current month's budget
@@ -322,6 +322,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       success: true,
       userName: user?.name || "Aviral",
       monthName: format(referenceDate, "MMMM"),
+      currency: user?.currency || "USD",
       totalSpending,
       spendingChangePercent,
       budgetAmount,
@@ -341,6 +342,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       error: error.message || "Failed to load dashboard statistics",
       userName: "Aviral",
       monthName: "October",
+      currency: "USD",
       totalSpending: 0,
       spendingChangePercent: 0,
       budgetAmount: 0,
@@ -389,7 +391,7 @@ export async function getInsightsStatsAction() {
     const prevStart = startOfMonth(subMonths(today, 1));
     const prevEnd = endOfMonth(subMonths(today, 1));
 
-    const [currentExpenses, prevExpenses, currentBudget] = await Promise.all([
+    const [currentExpenses, prevExpenses, currentBudget, user] = await Promise.all([
       prisma.expense.findMany({
         where: { userId, expenseDate: { gte: currentStart, lte: currentEnd } },
         include: { category: true },
@@ -404,6 +406,10 @@ export async function getInsightsStatsAction() {
           month: today.getMonth() + 1,
           year: today.getFullYear(),
         },
+      }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { currency: true },
       }),
     ]);
 
@@ -473,6 +479,7 @@ export async function getInsightsStatsAction() {
 
     return {
       success: true,
+      currency: user?.currency || "USD",
       velocityData,
       anomaly: {
         categoryName: primaryAnomaly.categoryName,
@@ -492,6 +499,7 @@ export async function getInsightsStatsAction() {
     return {
       success: false,
       error: error.message || "Failed to load insights",
+      currency: "USD",
       velocityData: [],
       anomaly: { categoryName: "Transportation", increasePercent: 142, difference: 246.5 },
       forecast: { overBudget: true, overAmount: 240, projectedSpend: 2240, budgetAmount: 2000 },

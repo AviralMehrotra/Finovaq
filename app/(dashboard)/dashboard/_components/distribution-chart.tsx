@@ -7,9 +7,12 @@ interface DistributionPoint {
   value: number;
 }
 
+import { formatCurrency } from "@/lib/currency";
+
 interface DistributionChartProps {
   data: DistributionPoint[];
   totalSpending: number;
+  currency?: string;
 }
 
 const COLORS = [
@@ -22,20 +25,23 @@ const COLORS = [
   "var(--accent)",
 ];
 
-export default function DistributionChart({ data, totalSpending }: DistributionChartProps) {
+export default function DistributionChart({ data, totalSpending, currency = "USD" }: DistributionChartProps) {
   // Format currency
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(val);
+  const displayPrice = (val: number) => {
+    return formatCurrency(val, currency);
   };
 
   const formatTotal = (val: number) => {
+    const formatted = formatCurrency(val, currency);
     if (val >= 1000) {
-      return `$${(val / 1000).toFixed(1)}k`;
+      const digitMatch = formatted.match(/\d/);
+      if (digitMatch && digitMatch.index !== undefined) {
+        const symbol = formatted.substring(0, digitMatch.index).trim();
+        return `${symbol}${(val / 1000).toFixed(1)}k`;
+      }
+      return `${formatted.split(".")[0]}k`;
     }
-    return `$${val}`;
+    return formatted.split(".")[0];
   };
 
   const emptyData = data.length === 0;
@@ -89,7 +95,7 @@ export default function DistributionChart({ data, totalSpending }: DistributionC
               />
               <span className="text-slate-600 dark:text-zinc-400">{item.name}</span>
             </div>
-            <span className="text-slate-800 dark:text-zinc-200">{formatCurrency(item.value)}</span>
+            <span className="text-slate-800 dark:text-zinc-200">{displayPrice(item.value)}</span>
           </div>
         ))}
         {data.length === 0 && (

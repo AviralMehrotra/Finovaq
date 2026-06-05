@@ -10,11 +10,13 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, User, Wallet, Shield } from "lucide-react";
+import { COMMON_CURRENCIES } from "@/lib/currency";
 
 interface SettingsFormClientProps {
   user: {
     name: string;
     email: string;
+    currency?: string;
   };
   currentBudgetAmount: number;
 }
@@ -27,6 +29,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
   // Profile fields
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
+  const [currency, setCurrency] = useState(user.currency || "USD");
   const [password, setPassword] = useState("");
 
   // Budget fields
@@ -48,6 +51,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
       const res = await updateUserAction({
         name,
         email,
+        currency,
         password: password.trim() ? password : undefined,
       });
 
@@ -128,18 +132,38 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
               </div>
             </div>
 
-            <div className="space-y-2 pt-2">
-              <Label htmlFor="pass" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
-                New Password (Leave blank to keep current)
-              </Label>
-              <Input
-                id="pass"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-10 border-slate-200/80 dark:border-zinc-800 rounded-xl text-sm"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="space-y-2">
+                <Label htmlFor="currency" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                  Preferred Currency
+                </Label>
+                <select
+                  id="currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  required
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-transparent text-sm text-slate-800 dark:text-zinc-200 focus:outline-none"
+                >
+                  {COMMON_CURRENCIES.map((cur) => (
+                    <option key={cur.code} value={cur.code}>
+                      {cur.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pass" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                  New Password (Leave blank to keep current)
+                </Label>
+                <Input
+                  id="pass"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-10 border-slate-200/80 dark:border-zinc-800 rounded-xl text-sm"
+                />
+              </div>
             </div>
 
             <div className="pt-4">

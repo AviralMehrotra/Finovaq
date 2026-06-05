@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Download, Edit2, Trash2, ArrowLeft, ArrowRight, Calendar, Search } from "lucide-react";
+import { formatCurrency } from "@/lib/currency";
 
 interface Category {
   id: string;
@@ -39,12 +40,14 @@ interface TransactionsTableClientProps {
     total: number;
     totalPages: number;
   };
+  currency?: string;
 }
 
 export default function TransactionsTableClient({
   expenses,
   categories,
   pagination,
+  currency = "USD",
 }: TransactionsTableClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -102,7 +105,7 @@ export default function TransactionsTableClient({
       new Date(exp.expenseDate).toLocaleDateString(),
       exp.description || exp.category.name,
       exp.category.name,
-      `-$${exp.amount.toFixed(2)}`,
+      `-${formatCurrency(exp.amount, currency)}`,
     ]);
 
     const csvContent =
@@ -304,7 +307,7 @@ export default function TransactionsTableClient({
                 {/* Magnitude */}
                 <TableCell className="py-4">
                   <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                    -${exp.amount.toFixed(2)}
+                    -{formatCurrency(exp.amount, currency)}
                   </span>
                 </TableCell>
 

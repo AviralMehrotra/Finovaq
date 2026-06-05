@@ -7,8 +7,11 @@ interface VelocityPoint {
   spending: number;
 }
 
+import { formatCurrency } from "@/lib/currency";
+
 interface VelocityChartProps {
   data: VelocityPoint[];
+  currency?: string;
 }
 
 const COLORS = {
@@ -16,14 +19,10 @@ const COLORS = {
   latest: "var(--primary)",
 };
 
-export default function VelocityChart({ data }: VelocityChartProps) {
+export default function VelocityChart({ data, currency = "USD" }: VelocityChartProps) {
   // Format currency
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(val);
+  const displayPrice = (val: number) => {
+    return formatCurrency(val, currency);
   };
 
   return (
@@ -49,7 +48,9 @@ export default function VelocityChart({ data }: VelocityChartProps) {
               axisLine={false}
               tickMargin={12}
               tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              tickFormatter={(val) => `$${val}`}
+              tickFormatter={(val) => {
+                return formatCurrency(val, currency).split(".")[0];
+              }}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -59,7 +60,7 @@ export default function VelocityChart({ data }: VelocityChartProps) {
                     <div className="bg-white/95 dark:bg-zinc-950/95 border border-slate-200 dark:border-zinc-800 p-3 rounded-xl shadow-lg backdrop-blur-sm text-xs space-y-1">
                       <p className="font-bold text-slate-800 dark:text-zinc-200">{dataPoint.month}</p>
                       <p className="text-primary font-semibold">
-                        Spent: {formatCurrency(dataPoint.spending)}
+                        Spent: {displayPrice(dataPoint.spending)}
                       </p>
                     </div>
                   );

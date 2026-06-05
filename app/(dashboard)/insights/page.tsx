@@ -4,6 +4,7 @@ import { getInsightsStatsAction } from "@/app/actions/expense";
 import VelocityChart from "./_components/velocity-chart";
 import { Card } from "@/components/ui/card";
 import { Sparkles, TrendingUp, HelpCircle, ArrowUpRight } from "lucide-react";
+import { formatCurrency as formatCurrencyUtil } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,10 @@ export default async function InsightsPage() {
 
   const stats = await getInsightsStatsAction();
 
+  const currency = stats.currency || "USD";
+
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(val);
+    return formatCurrencyUtil(val, currency);
   };
 
   return (
@@ -38,7 +38,7 @@ export default async function InsightsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Spending Velocity bar chart */}
         <div className="lg:col-span-8 flex">
-          <VelocityChart data={stats.velocityData} />
+          <VelocityChart data={stats.velocityData} currency={currency} />
         </div>
 
         {/* Anomaly Detection Card */}
