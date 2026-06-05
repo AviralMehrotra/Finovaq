@@ -1,15 +1,19 @@
-import { PrismaClient } from "@/lib/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import "dotenv/config";
+import { prisma } from "@/lib/prisma";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-const prisma = new PrismaClient({ adapter });
+export default async function TestPage() {
+  let categories: any[] = [];
+  try {
+    categories = await prisma.category.findMany();
+  } catch (err) {
+    console.error("Test database query error:", err);
+  }
 
-async function main() {
-  const category = await prisma.category.findMany();
-  console.log(category);
+  return (
+    <div className="p-8">
+      <h1 className="text-xl font-bold">Database Test Connection</h1>
+      <pre className="mt-4 p-4 bg-slate-100 dark:bg-zinc-800 rounded-lg text-xs">
+        {JSON.stringify(categories, null, 2)}
+      </pre>
+    </div>
+  );
 }
-
-main()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());

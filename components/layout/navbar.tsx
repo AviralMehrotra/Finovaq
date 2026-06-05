@@ -1,0 +1,88 @@
+"use client";
+
+import { useTheme } from "next-themes";
+import { Bell, Sun, Moon, Search } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useEffect, useState } from "react";
+
+interface NavbarProps {
+  user: {
+    name: string;
+    email: string;
+  } | null;
+}
+
+export default function Navbar({ user }: NavbarProps) {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  // Avoid hydration mismatch by waiting for mount
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+  };
+
+  return (
+    <header className="h-16 border-b border-slate-200/60 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/20 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between px-8">
+      {/* Search Input */}
+      <div className="flex-1 max-w-md">
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-zinc-500" />
+          <input
+            type="text"
+            placeholder="Search analytics..."
+            className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 text-sm placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-primary dark:focus:border-primary transition-colors"
+          />
+        </div>
+      </div>
+
+      {/* Right Controls */}
+      <div className="flex items-center space-x-6">
+        {/* Notifications */}
+        <button className="relative p-2 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition-colors">
+          <Bell className="h-5 w-5" />
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-white dark:ring-zinc-950" />
+        </button>
+
+        {/* Theme Toggle */}
+        {mounted && (
+          <button
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="p-2 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition-colors"
+            aria-label="Toggle Theme"
+          >
+            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+        )}
+
+        {/* Vertical divider */}
+        <div className="h-6 w-px bg-slate-200 dark:bg-zinc-800" />
+
+        {/* User profile details */}
+        <div className="flex items-center space-x-3">
+          <div className="text-right">
+            <p className="text-sm font-bold text-slate-900 dark:text-white leading-none">
+              {user?.name || "Aviral M."}
+            </p>
+            <p className="text-[10px] font-semibold text-primary mt-0.5">
+              Premium User
+            </p>
+          </div>
+          <Avatar className="h-9 w-9 border border-slate-200 dark:border-zinc-800">
+            <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
+              {user ? getInitials(user.name) : "AM"}
+            </AvatarFallback>
+          </Avatar>
+        </div>
+      </div>
+    </header>
+  );
+}
