@@ -11,8 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Download, Edit2, Trash2, ArrowLeft, ArrowRight, Calendar, Search } from "lucide-react";
+import { Download, Edit2, Trash2, ArrowLeft, ArrowRight, Calendar, Search, Landmark, Eye } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
+import StatementImportDialog from "./statement-import-dialog";
 
 interface Category {
   id: string;
@@ -65,6 +66,12 @@ export default function TransactionsTableClient({
 
   // Deleting state
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Import Dialog state
+  const [isImportOpen, setIsImportOpen] = useState(false);
+
+  // Description Viewer state
+  const [viewingDescription, setViewingDescription] = useState<string | null>(null);
 
   // Helper: Update Search Params
   const updateQuery = (key: string, value: string | number | null) => {
@@ -237,6 +244,16 @@ export default function TransactionsTableClient({
             />
           </form>
 
+          {/* Import Statement */}
+          <Button
+            onClick={() => setIsImportOpen(true)}
+            variant="outline"
+            className="border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 h-10 rounded-xl px-4 text-xs font-bold transition-all flex items-center space-x-1.5 hover:bg-slate-50 dark:hover:bg-zinc-950 bg-white dark:bg-zinc-900 shadow-sm"
+          >
+            <Landmark className="h-4 w-4 text-primary" />
+            <span>Import Statement</span>
+          </Button>
+
           {/* Export CSV */}
           <Button
             onClick={handleExportCSV}
@@ -291,8 +308,12 @@ export default function TransactionsTableClient({
                 </TableCell>
 
                 {/* Description */}
-                <TableCell className="py-4">
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                <TableCell className="py-4 max-w-[200px] md:max-w-[360px] lg:max-w-[480px]">
+                  <span
+                    className="text-xs font-bold text-slate-800 dark:text-zinc-200 block truncate cursor-pointer hover:underline"
+                    title={exp.description || ""}
+                    onClick={() => exp.description && setViewingDescription(exp.description)}
+                  >
                     {exp.description || exp.category.name}
                   </span>
                 </TableCell>
@@ -312,7 +333,18 @@ export default function TransactionsTableClient({
                 </TableCell>
 
                 {/* Actions */}
-                <TableCell className="py-4 text-right pr-6 space-x-2">
+                <TableCell className="py-4 text-right pr-6 space-x-2 whitespace-nowrap">
+                  {exp.description && (
+                    <Button
+                      onClick={() => setViewingDescription(exp.description)}
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/10 dark:hover:bg-primary/20 rounded-lg"
+                      title="View full narration"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  )}
                   <Button
                     onClick={() => openEditModal(exp)}
                     variant="ghost"
@@ -511,6 +543,40 @@ export default function TransactionsTableClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Description Viewer Dialog */}
+      <Dialog open={viewingDescription !== null} onOpenChange={(open) => !open && setViewingDescription(null)}>
+        <DialogContent className="max-w-md bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <Eye className="h-5 w-5 text-primary" />
+              <span>Full Transaction Narration</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-2">Original Text</p>
+            <div className="bg-slate-50 dark:bg-zinc-950/40 border border-slate-100 dark:border-zinc-800/80 rounded-2xl p-4 text-xs font-semibold leading-relaxed text-slate-800 dark:text-zinc-200 select-all whitespace-pre-wrap break-words">
+              {viewingDescription}
+            </div>
+          </div>
+          <DialogFooter className="bg-transparent p-0 -mx-0 -mb-0 border-t-0 flex justify-end">
+            <Button
+              onClick={() => setViewingDescription(null)}
+              className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold px-6 text-xs"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Statement Import Dialog */}
+      <StatementImportDialog
+        categories={categories}
+        currency={currency}
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+      />
     </div>
   );
 }

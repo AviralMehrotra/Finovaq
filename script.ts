@@ -3,6 +3,8 @@ import { prisma } from "./lib/prisma";
 
 async function main() {
   const categories = [
+    "Food",
+    "Groceries",
     "Travel",
     "Shopping",
     "Bills",
@@ -11,6 +13,12 @@ async function main() {
     "Education",
     "Housing",
     "Transportation",
+    "Fuel",
+    "Utilities",
+    "Investments",
+    "Insurance",
+    "Transfers",
+    "Income",
     "Other",
   ];
 

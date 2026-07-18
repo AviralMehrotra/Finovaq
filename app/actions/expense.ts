@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { z } from "zod";
+import { categorizeTransaction } from "@/services/prediction.service";
 import {
   startOfMonth,
   endOfMonth,
@@ -552,9 +553,68 @@ export async function updateBudgetAction(amount: number) {
 // Helper: Get user's active categories
 export async function getCategoriesAction() {
   try {
-    const categories = await prisma.category.findMany();
+    const categories = await prisma.category.findMany({
+      orderBy: { name: "asc" },
+    });
     return { success: true, categories };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to load categories", categories: [] };
   }
 }
+
+// 8. Bulk Create Expenses (For statement import)
+const bulkExpensesSchema = z.array(expenseSchema);
+
+export async function createExpensesBulkAction(data: Array<{
+  amount: number;
+  categoryId: string;
+  expenseDate: string | Date;
+  description?: string;
+}>) {
+  try {
+    const userId = await requireAuth();
+    const parsed = bulkExpensesSchema.parse(data);
+
+    // Using database transaction to guarantee atomic execution
+    const expenses = await prisma.$transaction(
+      parsed.map((item) =>
+        prisma.expense.create({
+          data: {
+            amount: item.amount,
+            categoryId: item.categoryId,
+            expenseDate: item.expenseDate,
+            description: item.description || "",
+            userId,
+          },
+        })
+      )
+    );
+
+    revalidatePath("/dashboard");
+    revalidatePath("/expenses");
+    revalidatePath("/transactions");
+    revalidatePath("/insights");
+
+    return { success: true, count: expenses.length };
+  } catch (error: any) {
+    console.error("Bulk create expenses error:", error);
+    return { success: false, error: error.message || "Failed to import transactions" };
+  }
+}
+
+// 9. Predict Expense Category Server Action (Proxy to Python ML backend)
+export async function predictCategoryAction(description: string) {
+  try {
+    const result = await categorizeTransaction(description);
+    return { success: true, result };
+  } catch (error: any) {
+    console.error("Prediction action error:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to predict category",
+      result: { category: "Other", confidence: 0.0, isFallback: true },
+    };
+  }
+}
+
+

@@ -74,13 +74,27 @@ export default function ExpenseFormClient({
 
     if (desc.includes("uber") || desc.includes("taxi") || desc.includes("train") || desc.includes("flight") || desc.includes("lufthansa")) {
       suggestedCat = "Travel";
-    } else if (desc.includes("gas") || desc.includes("car") || desc.includes("commute") || desc.includes("metro")) {
+    } else if (desc.includes("gas") || desc.includes("commute") || desc.includes("metro")) {
       suggestedCat = "Transportation";
-    } else if (desc.includes("food") || desc.includes("restaurant") || desc.includes("dinner") || desc.includes("coffee") || desc.includes("lunch") || desc.includes("brasserie")) {
-      suggestedCat = "Other"; // Representing Food/Dining
+    } else if (desc.includes("food") || desc.includes("restaurant") || desc.includes("dinner") || desc.includes("coffee") || desc.includes("lunch") || desc.includes("brasserie") || desc.includes("cafe")) {
+      suggestedCat = "Food";
+    } else if (desc.includes("grocery") || desc.includes("groceries") || desc.includes("supermarket") || desc.includes("walmart") || desc.includes("target") || desc.includes("costco")) {
+      suggestedCat = "Groceries";
+    } else if (desc.includes("fuel") || desc.includes("petrol") || desc.includes("gas station") || desc.includes("shell") || desc.includes("chevron")) {
+      suggestedCat = "Fuel";
+    } else if (desc.includes("electricity") || desc.includes("water") || desc.includes("power") || desc.includes("heating") || desc.includes("internet") || desc.includes("wifi")) {
+      suggestedCat = "Utilities";
+    } else if (desc.includes("stock") || desc.includes("bond") || desc.includes("crypto") || desc.includes("bitcoin") || desc.includes("invest")) {
+      suggestedCat = "Investments";
+    } else if (desc.includes("insurance") || desc.includes("premium") || desc.includes("policy")) {
+      suggestedCat = "Insurance";
+    } else if (desc.includes("transfer") || desc.includes("wire") || desc.includes("send") || desc.includes("remit")) {
+      suggestedCat = "Transfers";
+    } else if (desc.includes("salary") || desc.includes("dividend") || desc.includes("paycheck") || desc.includes("earn") || desc.includes("income")) {
+      suggestedCat = "Income";
     } else if (desc.includes("shop") || desc.includes("amazon") || desc.includes("clothe") || desc.includes("buy")) {
       suggestedCat = "Shopping";
-    } else if (desc.includes("bill") || desc.includes("netflix") || desc.includes("spotify") || desc.includes("rent") || desc.includes("phone")) {
+    } else if (desc.includes("bill") || desc.includes("netflix") || desc.includes("spotify") || desc.includes("phone")) {
       suggestedCat = "Bills";
     } else if (desc.includes("movie") || desc.includes("game") || desc.includes("play") || desc.includes("fun")) {
       suggestedCat = "Entertainment";
