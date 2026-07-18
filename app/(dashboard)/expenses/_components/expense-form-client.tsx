@@ -170,7 +170,7 @@ export default function ExpenseFormClient({
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name || "Select Category";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       {/* Form Area */}
       <div className="lg:col-span-8 space-y-6">
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -286,9 +286,9 @@ export default function ExpenseFormClient({
       </div>
 
       {/* Analytics Panel */}
-      <div className="lg:col-span-4 space-y-6">
+      <div className="lg:col-span-4 space-y-6 self-start mt-0 pt-0">
         {/* Projection Impact */}
-        <Card className="bg-primary dark:bg-primary/95 border-none text-white rounded-3xl p-6 shadow-xl shadow-primary/10 space-y-6">
+        <Card className="mt-0 bg-primary dark:bg-primary/95 border-none text-white rounded-3xl p-6 shadow-xl shadow-primary/10 space-y-6">
           <div>
             <div className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center mb-4">
               <Sparkles className="h-4 w-4 text-primary-foreground/80" />

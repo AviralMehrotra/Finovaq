@@ -175,9 +175,13 @@ export default async function DashboardPage() {
 
       {/* Charts Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Spending Area Chart */}
         <div className="lg:col-span-8">
-          <SpendingChart data={stats.chartData} currentMonth="October" prevMonth="September" currency={currency} />
+          <SpendingChart
+            data={stats.chartData}
+            currentMonth={stats.monthName}
+            prevMonth={stats.prevMonthName}
+            currency={currency}
+          />
         </div>
 
         {/* Category Donut Chart */}

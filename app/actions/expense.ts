@@ -206,7 +206,20 @@ export async function getExpensesAction(filters: {
 export async function getDashboardStatsAction(targetDateStr?: string) {
   try {
     const userId = await requireAuth();
-    const referenceDate = targetDateStr ? new Date(targetDateStr) : new Date();
+
+    let referenceDate = new Date();
+    if (targetDateStr) {
+      referenceDate = new Date(targetDateStr);
+    } else {
+      const mostRecentExpense = await prisma.expense.findFirst({
+        where: { userId },
+        orderBy: { expenseDate: "desc" },
+        select: { expenseDate: true },
+      });
+      if (mostRecentExpense) {
+        referenceDate = new Date(mostRecentExpense.expenseDate);
+      }
+    }
 
     const currentStart = startOfMonth(referenceDate);
     const currentEnd = endOfMonth(referenceDate);
@@ -323,6 +336,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       success: true,
       userName: user?.name || "Aviral",
       monthName: format(referenceDate, "MMMM"),
+      prevMonthName: format(subMonths(referenceDate, 1), "MMMM"),
       currency: user?.currency || "USD",
       totalSpending,
       spendingChangePercent,
@@ -343,6 +357,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       error: error.message || "Failed to load dashboard statistics",
       userName: "Aviral",
       monthName: "October",
+      prevMonthName: "September",
       currency: "USD",
       totalSpending: 0,
       spendingChangePercent: 0,
