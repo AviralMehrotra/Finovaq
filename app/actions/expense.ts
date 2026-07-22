@@ -375,10 +375,23 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
 }
 
 // 6. Get Insights Stats
-export async function getInsightsStatsAction() {
+export async function getInsightsStatsAction(targetDateStr?: string) {
   try {
     const userId = await requireAuth();
-    const today = new Date();
+
+    let today = new Date();
+    if (targetDateStr) {
+      today = new Date(targetDateStr);
+    } else {
+      const mostRecentExpense = await prisma.expense.findFirst({
+        where: { userId },
+        orderBy: { expenseDate: "desc" },
+        select: { expenseDate: true },
+      });
+      if (mostRecentExpense) {
+        today = new Date(mostRecentExpense.expenseDate);
+      }
+    }
 
     // 1. Spending Velocity: last 6 months sums
     const velocityData = [];
@@ -401,7 +414,7 @@ export async function getInsightsStatsAction() {
       });
     }
 
-    // 2. Anomaly Detection: Compare categories in current month vs previous month
+    // 2. Anomaly Detection & Insights Data
     const currentStart = startOfMonth(today);
     const currentEnd = endOfMonth(today);
     const prevStart = startOfMonth(subMonths(today, 1));
@@ -425,7 +438,7 @@ export async function getInsightsStatsAction() {
       }),
       prisma.user.findUnique({
         where: { id: userId },
-        select: { currency: true },
+        select: { currency: true, name: true },
       }),
     ]);
 
@@ -443,13 +456,13 @@ export async function getInsightsStatsAction() {
       prevCatMap[exp.categoryId] = (prevCatMap[exp.categoryId] || 0) + exp.amount;
     });
 
-    // Detect anomalies (any category with growth > 50% and spends > $100)
+    // Detect anomalies (any category with growth > 20% and spends > $10)
     let anomalies = [];
     for (const [catId, currentData] of Object.entries(currentCatMap)) {
       const prevTotal = prevCatMap[catId] || 0;
       if (prevTotal > 0) {
         const increasePercent = ((currentData.total - prevTotal) / prevTotal) * 100;
-        if (increasePercent >= 50 && currentData.total > 50) {
+        if (increasePercent >= 20 && currentData.total > 10) {
           anomalies.push({
             categoryName: currentData.name,
             increasePercent: Math.round(increasePercent),
@@ -461,29 +474,100 @@ export async function getInsightsStatsAction() {
       }
     }
 
-    // Default mock anomaly if none detected to replicate screenshot visuals nicely
-    const primaryAnomaly = anomalies.length > 0
-      ? anomalies[0]
-      : {
-          categoryName: "Transportation",
-          increasePercent: 142,
-          currentSpend: 420.0,
-          prevSpend: 173.5,
-          difference: 246.5,
+    // Dynamic Primary Anomaly
+    let primaryAnomaly;
+    if (anomalies.length > 0) {
+      anomalies.sort((a, b) => b.difference - a.difference);
+      primaryAnomaly = anomalies[0];
+    } else {
+      // Find highest spend category in current month if no surge anomaly
+      const topCat = Object.values(currentCatMap).sort((a, b) => b.total - a.total)[0];
+      if (topCat) {
+        const prevTotal = Object.values(prevCatMap).reduce((a, b) => a + b, 0);
+        primaryAnomaly = {
+          categoryName: topCat.name,
+          increasePercent: prevTotal > 0 ? Math.round((topCat.total / prevTotal) * 100) : 100,
+          currentSpend: topCat.total,
+          prevSpend: 0,
+          difference: topCat.total,
         };
+      } else {
+        primaryAnomaly = {
+          categoryName: "General",
+          increasePercent: 0,
+          currentSpend: 0,
+          prevSpend: 0,
+          difference: 0,
+        };
+      }
+    }
 
-    // 3. Predictive Forecast
-    // Project spending based on current daily avg
+    // 3. Dynamic Saving Opportunity Scanner
+    // Find merchant/descriptions appearing multiple times or high value subscriptions
+    const descriptionCounts: Record<string, { count: number; total: number }> = {};
+    currentExpenses.forEach((exp) => {
+      const name = exp.description || exp.category.name;
+      if (!descriptionCounts[name]) {
+        descriptionCounts[name] = { count: 0, total: 0 };
+      }
+      descriptionCounts[name].count += 1;
+      descriptionCounts[name].total += exp.amount;
+    });
+
+    let topRecurringMerchant = "";
+    let topRecurringCount = 0;
+    let topRecurringTotal = 0;
+
+    for (const [name, stats] of Object.entries(descriptionCounts)) {
+      if (stats.count > 1 && stats.count > topRecurringCount) {
+        topRecurringMerchant = name;
+        topRecurringCount = stats.count;
+        topRecurringTotal = stats.total;
+      }
+    }
+
+    let savingOpportunity;
+    if (topRecurringMerchant) {
+      const estAnnualSaving = Math.round(topRecurringTotal * 0.15 * 12);
+      savingOpportunity = {
+        merchant: topRecurringMerchant,
+        count: topRecurringCount,
+        monthlySpend: topRecurringTotal,
+        recommendation: `Multiple transactions (${topRecurringCount}x) detected for "${topRecurringMerchant}". Bundling or switching to an annual plan could save up to ${estAnnualSaving} per year.`,
+        potentialSavings: estAnnualSaving,
+      };
+    } else if (currentExpenses.length > 0) {
+      const highestExp = [...currentExpenses].sort((a, b) => b.amount - a.amount)[0];
+      const name = highestExp.description || highestExp.category.name;
+      const estAnnualSaving = Math.round(highestExp.amount * 0.1);
+      savingOpportunity = {
+        merchant: name,
+        count: 1,
+        monthlySpend: highestExp.amount,
+        recommendation: `High single expenditure found: "${name}". Setting up spending limits could optimize your capital reserve by ${estAnnualSaving}.`,
+        potentialSavings: estAnnualSaving,
+      };
+    } else {
+      savingOpportunity = {
+        merchant: "Subscriptions",
+        count: 0,
+        monthlySpend: 0,
+        recommendation: "Log your daily transactions to automatically discover personalized savings opportunities and annual discount bundling.",
+        potentialSavings: 0,
+      };
+    }
+
+    // 4. Predictive Forecast
     const daysElapsed = today.getDate();
     const daysInMonth = endOfMonth(today).getDate();
     const currentTotal = currentExpenses.reduce((sum, e) => sum + e.amount, 0);
     const projectedSpend = (currentTotal / (daysElapsed || 1)) * daysInMonth;
 
-    const budgetAmount = currentBudget?.amount || 2000; // default to 2000 if none
-    const overBudget = projectedSpend > budgetAmount;
-    const overAmount = Math.round(projectedSpend - budgetAmount);
+    const budgetAmount = currentBudget?.amount || 0;
+    const overBudget = budgetAmount > 0 && projectedSpend > budgetAmount;
+    const overAmount = overBudget ? Math.round(projectedSpend - budgetAmount) : 0;
 
-    // 4. Category Breakdown progress bars
+    // 5. Category Breakdown progress bars
     const totalCurrentSpending = currentTotal || 1;
     const breakdown = Object.values(currentCatMap)
       .map((cat) => ({
@@ -496,16 +580,21 @@ export async function getInsightsStatsAction() {
     return {
       success: true,
       currency: user?.currency || "USD",
+      userName: user?.name || "User",
+      monthName: format(today, "MMMM"),
+      year: today.getFullYear(),
+      month: today.getMonth() + 1,
       velocityData,
       anomaly: {
         categoryName: primaryAnomaly.categoryName,
         increasePercent: primaryAnomaly.increasePercent,
         difference: primaryAnomaly.difference,
       },
+      savingOpportunity,
       forecast: {
         overBudget,
-        overAmount: overBudget ? overAmount : 0,
-        projectedSpend,
+        overAmount,
+        projectedSpend: Math.round(projectedSpend),
         budgetAmount,
       },
       breakdown,
@@ -516,21 +605,32 @@ export async function getInsightsStatsAction() {
       success: false,
       error: error.message || "Failed to load insights",
       currency: "USD",
+      userName: "User",
+      monthName: "June",
+      year: 2026,
+      month: 6,
       velocityData: [],
-      anomaly: { categoryName: "Transportation", increasePercent: 142, difference: 246.5 },
-      forecast: { overBudget: true, overAmount: 240, projectedSpend: 2240, budgetAmount: 2000 },
+      anomaly: { categoryName: "General", increasePercent: 0, difference: 0 },
+      savingOpportunity: {
+        merchant: "Subscriptions",
+        count: 0,
+        monthlySpend: 0,
+        recommendation: "Log your daily transactions to automatically discover personalized savings opportunities.",
+        potentialSavings: 0,
+      },
+      forecast: { overBudget: false, overAmount: 0, projectedSpend: 0, budgetAmount: 0 },
       breakdown: [],
     };
   }
 }
 
 // 7. Update Budget
-export async function updateBudgetAction(amount: number) {
+export async function updateBudgetAction(amount: number, targetMonth?: number, targetYear?: number) {
   try {
     const userId = await requireAuth();
     const today = new Date();
-    const month = today.getMonth() + 1;
-    const year = today.getFullYear();
+    const month = targetMonth || (today.getMonth() + 1);
+    const year = targetYear || today.getFullYear();
 
     // Check if budget exists for this month/year
     const existing = await prisma.budget.findFirst({
@@ -556,6 +656,7 @@ export async function updateBudgetAction(amount: number) {
 
     revalidatePath("/dashboard");
     revalidatePath("/expenses");
+    revalidatePath("/insights");
     revalidatePath("/settings");
 
     return { success: true, budget };

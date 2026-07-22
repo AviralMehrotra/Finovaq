@@ -33,6 +33,8 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
   const [password, setPassword] = useState("");
 
   // Budget fields
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [budgetAmount, setBudgetAmount] = useState(String(currentBudgetAmount || ""));
 
   // Handle Profile Update
@@ -75,7 +77,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
     }
 
     startBudgetTransition(async () => {
-      const res = await updateBudgetAction(amount);
+      const res = await updateBudgetAction(amount, selectedMonth, selectedYear);
       if (res.success) {
         toast.success("Monthly budget updated successfully!");
         router.refresh();
@@ -84,6 +86,21 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
       }
     });
   };
+
+  const monthsList = [
+    { value: 1, label: "January" },
+    { value: 2, label: "February" },
+    { value: 3, label: "March" },
+    { value: 4, label: "April" },
+    { value: 5, label: "May" },
+    { value: 6, label: "June" },
+    { value: 7, label: "July" },
+    { value: 8, label: "August" },
+    { value: 9, label: "September" },
+    { value: 10, label: "October" },
+    { value: 11, label: "November" },
+    { value: 12, label: "December" },
+  ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -199,14 +216,52 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
                 Budget Architect
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                Configure your monthly spending goal
+                Configure spending goals for any target month
               </CardDescription>
             </div>
           </CardHeader>
           <form onSubmit={handleBudgetSubmit} className="space-y-4">
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="b-month" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                  Month
+                </Label>
+                <select
+                  id="b-month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-transparent text-xs text-slate-800 dark:text-zinc-200 focus:outline-none"
+                >
+                  {monthsList.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="b-year" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                  Year
+                </Label>
+                <select
+                  id="b-year"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-transparent text-xs text-slate-800 dark:text-zinc-200 focus:outline-none"
+                >
+                  {[2025, 2026, 2027].map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
               <Label htmlFor="budget" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
-                Monthly Budget Amount ($)
+                Monthly Budget Amount ({user.currency || "USD"})
               </Label>
               <Input
                 id="budget"
@@ -221,7 +276,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
               <Button
                 type="submit"
                 disabled={isPendingBudget}
-                className="bg-accent hover:bg-accent/90 text-white font-semibold h-10 rounded-xl px-5 shadow-md shadow-accent/10 transition-all text-xs"
+                className="bg-accent hover:bg-accent/90 text-white font-semibold h-10 rounded-xl px-5 shadow-md shadow-accent/10 transition-all text-xs w-full"
               >
                 {isPendingBudget ? (
                   <>
