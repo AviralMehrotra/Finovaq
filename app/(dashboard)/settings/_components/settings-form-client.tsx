@@ -4,12 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateUserAction } from "@/app/actions/auth";
 import { updateBudgetAction } from "@/app/actions/expense";
+import { createCustomCategoryAction, deleteCustomCategoryAction } from "@/app/actions/category";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, User, Wallet, Shield } from "lucide-react";
+import { Loader2, User, Wallet, Tag, Plus, Trash2 } from "lucide-react";
 import { COMMON_CURRENCIES } from "@/lib/currency";
 
 interface SettingsFormClientProps {
@@ -19,12 +20,18 @@ interface SettingsFormClientProps {
     currency?: string;
   };
   currentBudgetAmount: number;
+  categories: Array<{ id: string; name: string; isCustom: boolean }>;
 }
 
-export default function SettingsFormClient({ user, currentBudgetAmount }: SettingsFormClientProps) {
+export default function SettingsFormClient({
+  user,
+  currentBudgetAmount,
+  categories,
+}: SettingsFormClientProps) {
   const router = useRouter();
   const [isPendingProfile, startProfileTransition] = useTransition();
   const [isPendingBudget, startBudgetTransition] = useTransition();
+  const [isPendingCategory, startCategoryTransition] = useTransition();
 
   // Profile fields
   const [name, setName] = useState(user.name);
@@ -32,9 +39,13 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
   const [currency, setCurrency] = useState(user.currency || "USD");
   const [password, setPassword] = useState("");
 
+  // Category Architect fields
+  const [newCategoryName, setNewCategoryName] = useState("");
+
   // Budget fields
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [targetCategoryId, setTargetCategoryId] = useState<string>("ALL");
   const [budgetAmount, setBudgetAmount] = useState(String(currentBudgetAmount || ""));
 
   // Handle Profile Update
@@ -67,6 +78,39 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
     });
   };
 
+  // Handle Create Category
+  const handleCreateCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) {
+      toast.error("Please enter a category name");
+      return;
+    }
+
+    startCategoryTransition(async () => {
+      const res = await createCustomCategoryAction(newCategoryName);
+      if (res.success) {
+        toast.success(`Category "${newCategoryName.trim()}" created!`);
+        setNewCategoryName("");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to create category");
+      }
+    });
+  };
+
+  // Handle Delete Category
+  const handleDeleteCategory = (categoryId: string, categoryName: string) => {
+    startCategoryTransition(async () => {
+      const res = await deleteCustomCategoryAction(categoryId);
+      if (res.success) {
+        toast.success(`Category "${categoryName}" deleted!`);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to delete category");
+      }
+    });
+  };
+
   // Handle Budget Update
   const handleBudgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,9 +121,14 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
     }
 
     startBudgetTransition(async () => {
-      const res = await updateBudgetAction(amount, selectedMonth, selectedYear);
+      const res = await updateBudgetAction(
+        amount,
+        selectedMonth,
+        selectedYear,
+        targetCategoryId === "ALL" ? null : targetCategoryId
+      );
       if (res.success) {
-        toast.success("Monthly budget updated successfully!");
+        toast.success("Budget target updated successfully!");
         router.refresh();
       } else {
         toast.error(res.error || "Failed to update budget");
@@ -104,8 +153,9 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      {/* Profile Form */}
+      {/* Left Column: Profile & Custom Categories */}
       <div className="lg:col-span-8 space-y-6">
+        {/* Profile Settings */}
         <Card className="bg-white dark:bg-zinc-900 border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
           <CardHeader className="p-0 pb-6 border-b border-slate-100 dark:border-zinc-800/80 mb-6 flex flex-row items-center space-x-3">
             <div className="h-9 w-9 rounded-xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center">
@@ -116,7 +166,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
                 Profile Settings
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                Customize your user details and access details
+                Customize your user details and access credentials
               </CardDescription>
             </div>
           </CardHeader>
@@ -195,17 +245,87 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
                     Saving...
                   </>
                 ) : (
-                  "Save Changes"
+                  "Save Profile Changes"
                 )}
               </Button>
             </div>
           </form>
         </Card>
+
+        {/* Custom Category Architect */}
+        <Card className="bg-white dark:bg-zinc-900 border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
+          <CardHeader className="p-0 pb-6 border-b border-slate-100 dark:border-zinc-800/80 mb-6 flex flex-row items-center space-x-3">
+            <div className="h-9 w-9 rounded-xl bg-accent/10 dark:bg-accent/20 flex items-center justify-center">
+              <Tag className="h-4.5 w-4.5 text-accent" />
+            </div>
+            <div>
+              <CardTitle className="text-md font-bold text-slate-900 dark:text-white leading-none">
+                Custom Categories
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                Create user-specific tags for transaction auto-categorization
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <form onSubmit={handleCreateCategory} className="flex gap-3 mb-6">
+            <Input
+              placeholder="Add new category (e.g. Side Hustle, Fitness)..."
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              className="h-10 border-slate-200/80 dark:border-zinc-800 rounded-xl text-sm flex-1"
+            />
+            <Button
+              type="submit"
+              disabled={isPendingCategory}
+              className="bg-accent hover:bg-accent/90 text-white font-semibold h-10 rounded-xl px-4 text-xs shrink-0 flex items-center gap-1.5"
+            >
+              {isPendingCategory ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>Add Category</span>
+                </>
+              )}
+            </Button>
+          </form>
+
+          {/* Active Categories List */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-3">
+              Your Active Categories
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className={`inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                    cat.isCustom
+                      ? "bg-accent/10 text-accent border-accent/20"
+                      : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200/60 dark:border-zinc-700/60"
+                  }`}
+                >
+                  <span>{cat.name}</span>
+                  {cat.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                      className="text-slate-400 hover:text-red-500 transition-colors ml-1"
+                      title="Delete category"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
       </div>
 
-      {/* Budget & Limits Panel */}
+      {/* Right Column: Budget Architect */}
       <div className="lg:col-span-4 space-y-6">
-        {/* Budget Setting Form */}
         <Card className="bg-white dark:bg-zinc-900 border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
           <CardHeader className="p-0 pb-6 border-b border-slate-100 dark:border-zinc-800/80 mb-6 flex flex-row items-center space-x-3">
             <div className="h-9 w-9 rounded-xl bg-accent/10 dark:bg-accent/20 flex items-center justify-center">
@@ -216,11 +336,31 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
                 Budget Architect
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                Configure spending goals for any target month
+                Configure spending goals per month or per category
               </CardDescription>
             </div>
           </CardHeader>
+
           <form onSubmit={handleBudgetSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="b-cat" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                Target Category / Overall
+              </Label>
+              <select
+                id="b-cat"
+                value={targetCategoryId}
+                onChange={(e) => setTargetCategoryId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-transparent text-xs text-slate-800 dark:text-zinc-200 focus:outline-none"
+              >
+                <option value="ALL">Overall Monthly Limit</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} {c.isCustom ? "(Custom)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="b-month" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
@@ -261,7 +401,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
 
             <div className="space-y-2 pt-1">
               <Label htmlFor="budget" className="text-xs font-bold text-slate-600 dark:text-zinc-400">
-                Monthly Budget Amount ({user.currency || "USD"})
+                Budget Target Amount ({user.currency || "USD"})
               </Label>
               <Input
                 id="budget"
@@ -284,7 +424,7 @@ export default function SettingsFormClient({ user, currentBudgetAmount }: Settin
                     Saving...
                   </>
                 ) : (
-                  "Update Budget"
+                  "Save Budget Target"
                 )}
               </Button>
             </div>

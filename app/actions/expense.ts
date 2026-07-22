@@ -233,17 +233,25 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       select: { name: true, currency: true },
     });
 
-    // Fetch current month's budget
-    const budget = await prisma.budget.findFirst({
-      where: {
-        userId,
-        month: referenceDate.getMonth() + 1,
-        year: referenceDate.getFullYear(),
-      },
-    });
-
-    // Fetch expenses for current and previous month
-    const [currentExpenses, prevExpenses, allCategories] = await Promise.all([
+    // Fetch current month's overall budget & category budgets
+    const [budget, categoryBudgets, currentExpenses, prevExpenses, allCategories] = await Promise.all([
+      prisma.budget.findFirst({
+        where: {
+          userId,
+          month: referenceDate.getMonth() + 1,
+          year: referenceDate.getFullYear(),
+          categoryId: null,
+        },
+      }),
+      prisma.budget.findMany({
+        where: {
+          userId,
+          month: referenceDate.getMonth() + 1,
+          year: referenceDate.getFullYear(),
+          categoryId: { not: null },
+        },
+        include: { category: true },
+      }),
       prisma.expense.findMany({
         where: {
           userId,
@@ -258,7 +266,11 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
         },
         include: { category: true },
       }),
-      prisma.category.findMany(),
+      prisma.category.findMany({
+        where: {
+          OR: [{ userId: null }, { userId }],
+        },
+      }),
     ]);
 
     // Calculations
@@ -332,6 +344,21 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       }))
       .sort((a, b) => b.value - a.value);
 
+    // Category Breakdown with Category-Level Budgets
+    const categoryBudgetMap: Record<string, number> = {};
+    categoryBudgets.forEach((b) => {
+      if (b.categoryId) {
+        categoryBudgetMap[b.categoryId] = b.amount;
+      }
+    });
+
+    const categoryBreakdownWithBudgets = Object.entries(categoryTotals).map(([catId, cat]) => ({
+      name: cat.name,
+      amount: cat.amount,
+      budgetLimit: categoryBudgetMap[catId] || 0,
+      isExceeded: Boolean(categoryBudgetMap[catId] && cat.amount > categoryBudgetMap[catId]),
+    }));
+
     return {
       success: true,
       userName: user?.name || "Aviral",
@@ -349,6 +376,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
       chartData,
       distribution,
       allCategories,
+      categoryBreakdownWithBudgets,
     };
   } catch (error: any) {
     console.error("Dashboard stats error:", error);
@@ -624,17 +652,28 @@ export async function getInsightsStatsAction(targetDateStr?: string) {
   }
 }
 
-// 7. Update Budget
-export async function updateBudgetAction(amount: number, targetMonth?: number, targetYear?: number) {
+// 7. Update Budget (Total or Category-Specific)
+export async function updateBudgetAction(
+  amount: number,
+  targetMonth?: number,
+  targetYear?: number,
+  categoryId?: string | null
+) {
   try {
     const userId = await requireAuth();
     const today = new Date();
     const month = targetMonth || (today.getMonth() + 1);
     const year = targetYear || today.getFullYear();
+    const targetCategoryId = categoryId && categoryId.trim() !== "ALL" ? categoryId : null;
 
-    // Check if budget exists for this month/year
+    // Check if budget exists for this month/year/categoryId
     const existing = await prisma.budget.findFirst({
-      where: { userId, month, year },
+      where: {
+        userId,
+        month,
+        year,
+        categoryId: targetCategoryId,
+      },
     });
 
     let budget;
@@ -650,6 +689,7 @@ export async function updateBudgetAction(amount: number, targetMonth?: number, t
           month,
           year,
           userId,
+          categoryId: targetCategoryId,
         },
       });
     }
@@ -666,10 +706,50 @@ export async function updateBudgetAction(amount: number, targetMonth?: number, t
   }
 }
 
-// Helper: Get user's active categories
+// 8. Get Category-Level Budgets
+export async function getCategoryBudgetsAction(targetMonth?: number, targetYear?: number) {
+  try {
+    const userId = await requireAuth();
+    const today = new Date();
+    const month = targetMonth || (today.getMonth() + 1);
+    const year = targetYear || today.getFullYear();
+
+    const budgets = await prisma.budget.findMany({
+      where: {
+        userId,
+        month,
+        year,
+      },
+      include: {
+        category: true,
+      },
+    });
+
+    return {
+      success: true,
+      budgets: budgets.map((b) => ({
+        id: b.id,
+        amount: b.amount,
+        month: b.month,
+        year: b.year,
+        categoryId: b.categoryId,
+        categoryName: b.category ? b.category.name : "Overall Monthly",
+      })),
+    };
+  } catch (error: any) {
+    console.error("Get category budgets error:", error);
+    return { success: false, error: error.message || "Failed to load budgets", budgets: [] };
+  }
+}
+
+// Helper: Get user's active categories (system defaults + user custom categories)
 export async function getCategoriesAction() {
   try {
+    const session = await getSession();
+    const userId = session?.userId;
+
     const categories = await prisma.category.findMany({
+      where: userId ? { OR: [{ userId: null }, { userId }] } : { userId: null },
       orderBy: { name: "asc" },
     });
     return { success: true, categories };
