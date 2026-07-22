@@ -1,16 +1,20 @@
 export interface PredictRequest {
   description: string;
+  user_id?: string;
+  custom_rules?: Record<string, string>;
 }
 
 export interface PredictResponse {
   category: string;
   confidence: number;
+  is_custom_rule?: boolean;
 }
 
 export interface CategorizeResult {
   category: string;
   confidence: number;
   isFallback: boolean;
+  isCustomRule?: boolean;
 }
 
 // Fallback to localhost if the env variable isn't specified
@@ -73,22 +77,24 @@ export function cleanNarration(narration: string): string {
 }
 
 /**
- * Categorizes a transaction description by calling the FastAPI ML model.
- * If the model is offline or returns an error, it falls back to the "Other"
- * category with a confidence of 0.0, flagged with `isFallback: true`.
- * 
- * @param description - The narration or transaction string from the bank statement.
- * @returns An object containing the category, confidence, and a fallback flag.
+ * Categorizes a single transaction description by calling the FastAPI ML model.
  */
-export async function categorizeTransaction(description: string): Promise<CategorizeResult> {
+export async function categorizeTransaction(
+  description: string,
+  userId?: string,
+  customRules?: Record<string, string>
+): Promise<CategorizeResult> {
   try {
     const response = await fetch(`${ML_API_URL}/predict`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ description } as PredictRequest),
-      // Apply a timeout of 5 seconds to prevent hanging the application if the ML service is down
+      body: JSON.stringify({
+        description,
+        user_id: userId,
+        custom_rules: customRules,
+      } as PredictRequest),
       signal: AbortSignal.timeout(5000),
     });
 
@@ -102,16 +108,64 @@ export async function categorizeTransaction(description: string): Promise<Catego
       category: data.category,
       confidence: data.confidence,
       isFallback: false,
+      isCustomRule: data.is_custom_rule ?? false,
     };
   } catch (error) {
     console.error(`Error calling ML categorization service for "${description}":`, error);
-    
-    // Graceful fallback to avoid breaking the application flow
     return {
       category: "Other",
       confidence: 0.0,
       isFallback: true,
+      isCustomRule: false,
     };
+  }
+}
+
+/**
+ * Batch categorizes multiple transaction descriptions in a single HTTP request.
+ */
+export async function categorizeBatchTransactions(
+  items: Array<{ description: string; userId?: string; customRules?: Record<string, string> }>
+): Promise<CategorizeResult[]> {
+  try {
+    const payload = {
+      items: items.map((item) => ({
+        description: item.description,
+        user_id: item.userId,
+        custom_rules: item.customRules,
+      })),
+    };
+
+    const response = await fetch(`${ML_API_URL}/predict-batch`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`ML API Batch returned status: ${response.status}`);
+    }
+
+    const data: { predictions: PredictResponse[] } = await response.json();
+
+    return data.predictions.map((p) => ({
+      category: p.category,
+      confidence: p.confidence,
+      isFallback: false,
+      isCustomRule: p.is_custom_rule ?? false,
+    }));
+  } catch (error) {
+    console.error("Error calling batch ML categorization service:", error);
+    // Fallback array
+    return items.map(() => ({
+      category: "Other",
+      confidence: 0.0,
+      isFallback: true,
+      isCustomRule: false,
+    }));
   }
 }
 
