@@ -6,6 +6,7 @@ interface DashboardLayoutProps {
   user: {
     name: string;
     email: string;
+    plan?: string;
   } | null;
 }
 

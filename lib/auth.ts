@@ -85,6 +85,9 @@ export async function getCurrentUser() {
         name: true,
         createdAt: true,
         currency: true,
+        plan: true,
+        subscriptionStatus: true,
+        monthlyImportCount: true,
       },
     });
     return user;

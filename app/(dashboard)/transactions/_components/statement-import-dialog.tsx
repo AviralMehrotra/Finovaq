@@ -23,6 +23,7 @@ import {
   upgradeUserToProAction,
   UserSubscriptionStatus,
 } from "@/app/actions/subscription";
+import { loadRazorpayScript } from "@/lib/razorpay-client";
 import { getParserForStatement } from "@/lib/parsers";
 import { PDFGroupedLine } from "@/lib/parsers/types";
 
@@ -145,19 +146,51 @@ export default function StatementImportDialog({
 
   const handleUpgradeToPro = async () => {
     startTransition(async () => {
-      const res = await createRazorpayOrderAction();
-      if (res.success) {
-        // Upgrade user to Pro
-        const upRes = await upgradeUserToProAction(res.orderId);
-        if (upRes.success) {
-          toast.success("Successfully upgraded to PRO Plan! Unlimited imports unlocked.");
-          setShowUpgradeModal(false);
-          loadSubStatus();
-          router.refresh();
-        }
-      } else {
-        toast.error(res.error || "Failed to process payment");
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded) {
+        toast.error("Failed to load Razorpay SDK. Please check your internet connection.");
+        return;
       }
+
+      const res = await createRazorpayOrderAction();
+      if (!res.success || !res.orderId || !res.keyId) {
+        toast.error(res.error || "Failed to initialize checkout session");
+        return;
+      }
+
+      const options = {
+        key: res.keyId,
+        amount: res.amount,
+        currency: res.currency,
+        name: "Finovaq Fintech",
+        description: "Upgrade to Pro Subscription",
+        image: "/Finovaq-favicon.png",
+        order_id: res.orderId,
+        handler: async function (response: any) {
+          toast.loading("Verifying payment...", { id: "rzp-pay-modal" });
+          const upRes = await upgradeUserToProAction(
+            response.razorpay_payment_id,
+            response.razorpay_order_id
+          );
+          if (upRes.success) {
+            toast.success("Payment successful! Welcome to PRO Plan.", { id: "rzp-pay-modal" });
+            setShowUpgradeModal(false);
+            loadSubStatus();
+            router.refresh();
+          } else {
+            toast.error(upRes.error || "Failed to activate subscription", { id: "rzp-pay-modal" });
+          }
+        },
+        theme: {
+          color: "#6366f1",
+        },
+      };
+
+      const razorpayWindow = new (window as any).Razorpay(options);
+      razorpayWindow.on("payment.failed", function (response: any) {
+        toast.error(`Payment failed: ${response.error.description}`);
+      });
+      razorpayWindow.open();
     });
   };
 

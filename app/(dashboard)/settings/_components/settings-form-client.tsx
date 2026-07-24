@@ -6,6 +6,7 @@ import { updateUserAction } from "@/app/actions/auth";
 import { updateBudgetAction } from "@/app/actions/expense";
 import { createCustomCategoryAction, deleteCustomCategoryAction } from "@/app/actions/category";
 import { createRazorpayOrderAction, upgradeUserToProAction } from "@/app/actions/subscription";
+import { loadRazorpayScript } from "@/lib/razorpay-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -47,16 +48,56 @@ export default function SettingsFormClient({
 
   const handleUpgradePro = () => {
     startSubTransition(async () => {
-      const res = await createRazorpayOrderAction();
-      if (res.success) {
-        const upRes = await upgradeUserToProAction(res.orderId);
-        if (upRes.success) {
-          toast.success("Successfully upgraded to PRO Plan! Unlimited features unlocked.");
-          router.refresh();
-        }
-      } else {
-        toast.error(res.error || "Failed to process upgrade");
+      // 1. Ensure Razorpay SDK script is loaded
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded) {
+        toast.error("Failed to load Razorpay SDK. Please check your internet connection.");
+        return;
       }
+
+      // 2. Create Razorpay order
+      const res = await createRazorpayOrderAction();
+      if (!res.success || !res.orderId || !res.keyId) {
+        toast.error(res.error || "Failed to initialize checkout session");
+        return;
+      }
+
+      // 3. Open Razorpay Checkout Modal
+      const options = {
+        key: res.keyId,
+        amount: res.amount,
+        currency: res.currency,
+        name: "Finovaq Fintech",
+        description: "Upgrade to Pro Subscription",
+        image: "/Finovaq-favicon.png",
+        order_id: res.orderId,
+        handler: async function (response: any) {
+          toast.loading("Verifying payment...", { id: "rzp-pay" });
+          const upRes = await upgradeUserToProAction(
+            response.razorpay_payment_id,
+            response.razorpay_order_id
+          );
+          if (upRes.success) {
+            toast.success("Payment successful! Welcome to PRO Plan.", { id: "rzp-pay" });
+            router.refresh();
+          } else {
+            toast.error(upRes.error || "Failed to activate subscription", { id: "rzp-pay" });
+          }
+        },
+        prefill: {
+          name: user.name,
+          email: user.email,
+        },
+        theme: {
+          color: "#6366f1",
+        },
+      };
+
+      const razorpayWindow = new (window as any).Razorpay(options);
+      razorpayWindow.on("payment.failed", function (response: any) {
+        toast.error(`Payment failed: ${response.error.description}`);
+      });
+      razorpayWindow.open();
     });
   };
 
