@@ -490,18 +490,18 @@ export default function SettingsFormClient({
           </form>
         </Card>
 
-        {/* Subscription & Billing Card */}
+        {/* Subscription & Billing Info Card */}
         <Card className="bg-white dark:bg-zinc-900 border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
-          <CardHeader className="p-0 pb-6 border-b border-slate-100 dark:border-zinc-800/80 mb-6 flex flex-row items-center space-x-3">
+          <CardHeader className="p-0 pb-4 border-b border-slate-100 dark:border-zinc-800/80 mb-4 flex flex-row items-center space-x-3">
             <div className="h-9 w-9 rounded-xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center">
               <CreditCard className="h-4.5 w-4.5 text-primary" />
             </div>
             <div>
               <CardTitle className="text-md font-bold text-slate-900 dark:text-white leading-none">
-                Subscription Plan
+                Subscription Status
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                Manage your membership tier and features
+                Your current active membership tier
               </CardDescription>
             </div>
           </CardHeader>
@@ -509,7 +509,7 @@ export default function SettingsFormClient({
           <div className="space-y-4">
             <div className="p-4 bg-slate-50 dark:bg-zinc-950/50 border border-slate-200/60 dark:border-zinc-800 rounded-2xl space-y-2">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">Current Plan:</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">Active Plan:</span>
                 <span className={`text-xs font-black uppercase px-2.5 py-1 rounded-lg ${
                   user.plan === "PRO"
                     ? "bg-accent/10 text-accent border border-accent/20"
@@ -525,26 +525,15 @@ export default function SettingsFormClient({
               </p>
             </div>
 
-            {user.plan !== "PRO" && (
-              <Button
-                type="button"
-                onClick={handleUpgradePro}
-                disabled={isPendingSub}
-                className="w-full h-11 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl text-xs shadow-md shadow-primary/10 transition-all flex items-center justify-center gap-1.5"
-              >
-                {isPendingSub ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Processing Payment...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    <span>Upgrade to PRO — {user.currency === "INR" ? "₹299/mo" : "$5/mo"}</span>
-                  </>
-                )}
-              </Button>
-            )}
+            <Button
+              type="button"
+              onClick={() => router.push("/pricing")}
+              variant="outline"
+              className="w-full h-10 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 font-bold text-xs rounded-xl flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-zinc-800"
+            >
+              <Sparkles className="h-4 w-4 text-accent" />
+              <span>View Plans &amp; Feature Comparison Matrix</span>
+            </Button>
           </div>
         </Card>
       </div>

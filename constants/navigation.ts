@@ -1,4 +1,4 @@
-import { LayoutDashboard, PlusCircle, Receipt, TrendingUp, Settings } from "lucide-react";
+import { LayoutDashboard, PlusCircle, Receipt, TrendingUp, Sparkles, Settings } from "lucide-react";
 
 export const NAVIGATION_ITEMS = [
   {
@@ -20,6 +20,11 @@ export const NAVIGATION_ITEMS = [
     name: "Insights",
     href: "/insights",
     icon: TrendingUp,
+  },
+  {
+    name: "Pricing & Plans",
+    href: "/pricing",
+    icon: Sparkles,
   },
   {
     name: "Settings",

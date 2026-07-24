@@ -4,14 +4,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NAVIGATION_ITEMS } from "@/constants/navigation";
 import { cn } from "@/lib/utils";
-import { LogOut } from "lucide-react";
+import { LogOut, Sparkles, ArrowRight } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
+import { createRazorpayOrderAction, upgradeUserToProAction } from "@/app/actions/subscription";
+import { loadRazorpayScript } from "@/lib/razorpay-client";
 import { toast } from "sonner";
-import { startTransition } from "react";
+import { startTransition, useTransition } from "react";
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [isPending, startSubTransition] = useTransition();
 
   const handleLogout = () => {
     startTransition(async () => {
@@ -21,6 +24,51 @@ export default function Sidebar() {
         router.push("/login");
         router.refresh();
       }
+    });
+  };
+
+  const handleQuickUpgrade = () => {
+    startSubTransition(async () => {
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded) {
+        toast.error("Failed to load Razorpay SDK.");
+        return;
+      }
+
+      const res = await createRazorpayOrderAction();
+      if (!res.success || !res.orderId || !res.keyId) {
+        toast.error(res.error || "Failed to initialize checkout session");
+        return;
+      }
+
+      const options = {
+        key: res.keyId,
+        amount: res.amount,
+        currency: res.currency,
+        name: "Finovaq Fintech",
+        description: "Upgrade to Pro Subscription",
+        image: "/Finovaq-favicon.png",
+        order_id: res.orderId,
+        handler: async function (response: any) {
+          toast.loading("Verifying payment...", { id: "rzp-side" });
+          const upRes = await upgradeUserToProAction(
+            response.razorpay_payment_id,
+            response.razorpay_order_id
+          );
+          if (upRes.success) {
+            toast.success("Payment successful! Welcome to PRO Plan.", { id: "rzp-side" });
+            router.refresh();
+          } else {
+            toast.error(upRes.error || "Failed to activate subscription", { id: "rzp-side" });
+          }
+        },
+        theme: {
+          color: "#6366f1",
+        },
+      };
+
+      const razorpayWindow = new (window as any).Razorpay(options);
+      razorpayWindow.open();
     });
   };
 
@@ -46,7 +94,7 @@ export default function Sidebar() {
       </div>
 
       {/* Nav Items */}
-      <nav className="flex-1 px-4 py-6 space-y-1">
+      <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
         {NAVIGATION_ITEMS.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
@@ -77,6 +125,37 @@ export default function Sidebar() {
           );
         })}
       </nav>
+
+      {/* Pro Upgrade Widget Banner */}
+      <div className="px-4 pb-3">
+        <div className="p-4 bg-gradient-to-br from-primary/10 via-primary/5 to-accent/10 dark:from-primary/20 dark:via-zinc-900 dark:to-accent/20 border border-primary/20 dark:border-primary/30 rounded-2xl space-y-2 relative overflow-hidden group">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+              Pro Tier ★
+            </span>
+            <Sparkles className="h-4 w-4 text-accent animate-pulse" />
+          </div>
+          <p className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">
+            Unlock Unlimited Imports &amp; AI Intelligence
+          </p>
+          <div className="pt-1 flex items-center gap-2">
+            <button
+              onClick={handleQuickUpgrade}
+              disabled={isPending}
+              className="flex-1 py-1.5 px-3 bg-primary hover:bg-primary/90 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1 group-hover:scale-[1.02]"
+            >
+              <span>Upgrade</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+            <Link
+              href="/pricing"
+              className="py-1.5 px-2.5 text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+            >
+              Plans
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* Footer / Logout */}
       <div className="p-4 border-t border-slate-200/50 dark:border-zinc-800/50">
