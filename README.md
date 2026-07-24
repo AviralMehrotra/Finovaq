@@ -159,7 +159,7 @@ The design philosophy is clean, data-focused, and premium. Every architectural d
 └────────┬────────────────────────────────┬───────────────────────┘
          │ Prisma                          │ fetch()
 ┌────────▼────────┐              ┌─────────▼──────────────┐
-│  PostgreSQL     │              │  FastAPI ML Service     │
+│  PostgreSQL     │              │  FastAPI ML Service    │
 │  (Neon)         │              │  /predict              │
 │                 │              │  /predict-batch        │
 └─────────────────┘              └────────────────────────┘
