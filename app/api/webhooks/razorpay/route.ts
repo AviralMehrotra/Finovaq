@@ -6,20 +6,34 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get("x-razorpay-signature");
-
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
-    // Signature Verification using HMAC SHA-256
-    if (webhookSecret && signature) {
-      const expectedSignature = crypto
-        .createHmac("sha256", webhookSecret)
-        .update(rawBody)
-        .digest("hex");
+    // Both must be present — reject immediately if not.
+    if (!webhookSecret || !signature) {
+      console.error("Razorpay webhook: missing RAZORPAY_WEBHOOK_SECRET or x-razorpay-signature header.");
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-      if (expectedSignature !== signature) {
-        console.error("Razorpay webhook signature verification failed.");
-        return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
-      }
+    // Signature Verification using HMAC SHA-256 with constant-time comparison.
+    const expectedSignature = crypto
+      .createHmac("sha256", webhookSecret)
+      .update(rawBody)
+      .digest();
+
+    let signatureBuffer: Buffer;
+    try {
+      signatureBuffer = Buffer.from(signature, "hex");
+    } catch {
+      return NextResponse.json({ error: "Invalid signature format" }, { status: 400 });
+    }
+
+    // Buffers must be same length for timingSafeEqual — reject if not.
+    if (
+      expectedSignature.length !== signatureBuffer.length ||
+      !crypto.timingSafeEqual(expectedSignature, signatureBuffer)
+    ) {
+      console.error("Razorpay webhook: signature verification failed.");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
     const payload = JSON.parse(rawBody);

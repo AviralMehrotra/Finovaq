@@ -361,7 +361,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
 
     return {
       success: true,
-      userName: user?.name || "Aviral",
+      userName: user?.name || "User",
       monthName: format(referenceDate, "MMMM"),
       prevMonthName: format(subMonths(referenceDate, 1), "MMMM"),
       currency: user?.currency || "USD",
@@ -383,7 +383,7 @@ export async function getDashboardStatsAction(targetDateStr?: string) {
     return {
       success: false,
       error: error.message || "Failed to load dashboard statistics",
-      userName: "Aviral",
+      userName: "User",
       monthName: "October",
       prevMonthName: "September",
       currency: "USD",
@@ -421,26 +421,27 @@ export async function getInsightsStatsAction(targetDateStr?: string) {
       }
     }
 
-    // 1. Spending Velocity: last 6 months sums
-    const velocityData = [];
-    for (let i = 5; i >= 0; i--) {
-      const date = subMonths(today, i);
+    // 1. Spending Velocity: aggregate last 6 months in a single query, then group in JS
+    const sixMonthsAgo = startOfMonth(subMonths(today, 5));
+    const sixMonthsAgoEnd = endOfMonth(today);
+
+    const allVelocityExpenses = await prisma.expense.findMany({
+      where: {
+        userId,
+        expenseDate: { gte: sixMonthsAgo, lte: sixMonthsAgoEnd },
+      },
+      select: { amount: true, expenseDate: true },
+    });
+
+    const velocityData = Array.from({ length: 6 }, (_, i) => {
+      const date = subMonths(today, 5 - i);
       const start = startOfMonth(date);
       const end = endOfMonth(date);
-
-      const expenses = await prisma.expense.findMany({
-        where: {
-          userId,
-          expenseDate: { gte: start, lte: end },
-        },
-      });
-
-      const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-      velocityData.push({
-        month: format(date, "MMM"),
-        spending: total,
-      });
-    }
+      const total = allVelocityExpenses
+        .filter((e) => e.expenseDate >= start && e.expenseDate <= end)
+        .reduce((sum, e) => sum + e.amount, 0);
+      return { month: format(date, "MMM"), spending: total };
+    });
 
     // 2. Anomaly Detection & Insights Data
     const currentStart = startOfMonth(today);
@@ -759,7 +760,11 @@ export async function getCategoriesAction() {
 }
 
 // 8. Bulk Create Expenses (For statement import)
-const bulkExpensesSchema = z.array(expenseSchema);
+const MAX_BULK_IMPORT = 500;
+const bulkExpensesSchema = z
+  .array(expenseSchema)
+  .min(1, "At least one expense is required.")
+  .max(MAX_BULK_IMPORT, `Cannot import more than ${MAX_BULK_IMPORT} transactions at once.`);
 
 export async function createExpensesBulkAction(data: Array<{
   amount: number;

@@ -180,50 +180,43 @@ export async function createRazorpayOrderAction(): Promise<{
       select: { currency: true, email: true },
     });
 
-    const keyId = process.env.RAZORPAY_KEY_ID || "rzp_test_mock_key_id";
+    const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!keyId || !keySecret) {
+      throw new Error(
+        "Razorpay credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured."
+      );
+    }
 
     const isRupee = user?.currency === "INR";
     const amount = isRupee ? 29900 : 500; // 299.00 INR (in paise) or 5.00 USD (in cents)
     const currencyCode = isRupee ? "INR" : "USD";
 
-    // If Razorpay live keys are configured, make actual Razorpay Orders REST API call
-    if (keySecret && !keyId.includes("mock")) {
-      const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-      const response = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${authHeader}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount,
-          currency: currencyCode,
-          receipt: `rcpt_${userId.slice(-6)}_${Date.now()}`,
-          notes: { userId, plan: "PRO" },
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error?.description || "Failed to create Razorpay Order");
-      }
-
-      const orderData = await response.json();
-      return {
-        success: true,
-        orderId: orderData.id,
+    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+    const response = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${authHeader}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
         amount,
         currency: currencyCode,
-        keyId,
-      };
+        receipt: `rcpt_${userId.slice(-6)}_${Date.now()}`,
+        notes: { userId, plan: "PRO" },
+      }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json();
+      throw new Error(errData.error?.description || "Failed to create Razorpay Order");
     }
 
-    // Development Mock Order fallback for testing without external API credentials
-    const mockOrderId = `order_mock_${Math.random().toString(36).substring(2, 10)}`;
+    const orderData = await response.json();
     return {
       success: true,
-      orderId: mockOrderId,
+      orderId: orderData.id,
       amount,
       currency: currencyCode,
       keyId,
@@ -238,21 +231,78 @@ export async function createRazorpayOrderAction(): Promise<{
 }
 
 /**
- * Activates PRO Plan for the user upon payment completion or manual test confirmation.
+ * Activates PRO Plan for the user after verifying the Razorpay payment is genuine
+ * and belongs to the currently authenticated user.
+ *
+ * NOTE: The Razorpay webhook (/api/webhooks/razorpay) is the authoritative upgrade path.
+ * This action serves as an immediate post-checkout confirmation but always re-validates
+ * the payment against Razorpay's API before writing to the database.
  */
 export async function upgradeUserToProAction(
-  paymentId?: string,
-  subscriptionId?: string
+  paymentId: string,
+  orderId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const userId = await requireAuth();
+
+    if (!paymentId || !orderId) {
+      return { success: false, error: "Missing payment credentials." };
+    }
+
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!keyId || !keySecret) {
+      throw new Error("Razorpay credentials are not configured on the server.");
+    }
+
+    // Verify the payment is real and in 'captured' state.
+    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+    const paymentRes = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
+      headers: { Authorization: `Basic ${authHeader}` },
+    });
+
+    if (!paymentRes.ok) {
+      console.error(`Razorpay payment fetch failed for paymentId ${paymentId}:`, paymentRes.status);
+      return { success: false, error: "Could not verify payment. Please contact support." };
+    }
+
+    const payment = await paymentRes.json();
+
+    // Validate payment belongs to this user's order and is actually captured.
+    if (payment.status !== "captured") {
+      return { success: false, error: `Payment is not captured (status: ${payment.status}).` };
+    }
+
+    if (payment.order_id !== orderId) {
+      console.error(
+        `Order ID mismatch: expected ${orderId}, got ${payment.order_id} for user ${userId}`
+      );
+      return { success: false, error: "Payment order ID mismatch. Please contact support." };
+    }
+
+    // Verify the order notes contain the correct userId to prevent one user redeeming
+    // another user's payment.
+    const orderRes = await fetch(`https://api.razorpay.com/v1/orders/${orderId}`, {
+      headers: { Authorization: `Basic ${authHeader}` },
+    });
+
+    if (orderRes.ok) {
+      const order = await orderRes.json();
+      if (order.notes?.userId && order.notes.userId !== userId) {
+        console.error(
+          `userId mismatch on order ${orderId}: order belongs to ${order.notes.userId}, claimed by ${userId}`
+        );
+        return { success: false, error: "Payment does not belong to this account." };
+      }
+    }
 
     await prisma.user.update({
       where: { id: userId },
       data: {
         plan: "PRO",
         subscriptionStatus: "ACTIVE",
-        razorpaySubscriptionId: subscriptionId || paymentId || `pay_mock_${Date.now()}`,
+        razorpaySubscriptionId: paymentId,
       },
     });
 

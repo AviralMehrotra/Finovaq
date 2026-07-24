@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 import { signSession, verifySession } from "./session";
+import nodeCrypto from "crypto";
 
 // Re-export session helpers for convenience in server environments
 export { signSession, verifySession };
@@ -61,8 +62,13 @@ export async function verifyPassword(password: string, storedHash: string): Prom
     256
   );
   
-  const testHashHex = Array.from(new Uint8Array(derivedBits)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return testHashHex === hashHex;
+  const testHash = new Uint8Array(derivedBits);
+  const storedHashBytes = new Uint8Array(
+    hashHex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
+  );
+
+  if (testHash.length !== storedHashBytes.length) return false;
+  return nodeCrypto.timingSafeEqual(testHash, storedHashBytes);
 }
 
 export async function getSession() {

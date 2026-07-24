@@ -1,53 +1,38 @@
-const SESSION_SECRET = process.env.SESSION_SECRET || "default_super_secret_session_key_32_characters_long_finarchitect";
+import { SignJWT, jwtVerify } from "jose";
 
-async function getCryptoKey() {
-  const encoder = new TextEncoder();
-  const keyData = encoder.encode(SESSION_SECRET);
-  return await crypto.subtle.importKey(
-    "raw",
-    keyData,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"]
+// Fail loudly at startup — no silent fallback to a known/weak secret.
+const rawSecret = process.env.SESSION_SECRET;
+if (!rawSecret || rawSecret.length < 32) {
+  throw new Error(
+    "[session] SESSION_SECRET env variable is missing or too short (minimum 32 characters). " +
+      "Generate one with: openssl rand -hex 32"
   );
 }
 
-export async function signSession(payload: { userId: string; email: string; name: string }) {
-  const data = JSON.stringify({
-    ...payload,
-    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000, // 7 days
-  });
-  const encoder = new TextEncoder();
-  const key = await getCryptoKey();
-  const signatureBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(data));
-  const signature = Array.from(new Uint8Array(signatureBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  
-  const encodedPayload = btoa(data);
-  return `${encodedPayload}.${signature}`;
+const SESSION_SECRET = new TextEncoder().encode(rawSecret);
+
+export async function signSession(payload: {
+  userId: string;
+  email: string;
+  name: string;
+}) {
+  return await new SignJWT(payload)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(SESSION_SECRET);
 }
 
 export async function verifySession(token: string) {
   try {
-    const [encodedPayload, signature] = token.split(".");
-    if (!encodedPayload || !signature) return null;
-    const dataStr = atob(encodedPayload);
-    const data = JSON.parse(dataStr);
-    
-    if (data.expiresAt < Date.now()) return null;
-
-    const encoder = new TextEncoder();
-    const key = await getCryptoKey();
-    
-    const signatureBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(dataStr));
-    const testSignature = Array.from(new Uint8Array(signatureBuffer))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-      
-    if (signature !== testSignature) return null;
-    return data as { userId: string; email: string; name: string; expiresAt: number };
+    const { payload } = await jwtVerify(token, SESSION_SECRET);
+    return payload as {
+      userId: string;
+      email: string;
+      name: string;
+    };
   } catch {
+    // Token is expired, malformed, or has an invalid signature — treat as unauthenticated.
     return null;
   }
 }

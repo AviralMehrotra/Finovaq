@@ -61,7 +61,7 @@ export default function PricingClient({ user, importCount }: PricingClientProps)
           toast.loading("Verifying payment...", { id: "rzp-pricing" });
           const upRes = await upgradeUserToProAction(
             response.razorpay_payment_id,
-            response.razorpay_order_id
+            response.razorpay_order_id   // orderId — verified server-side against Razorpay API
           );
           if (upRes.success) {
             toast.success("Payment successful! Welcome to PRO Plan.", { id: "rzp-pricing" });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifySession } from "@/lib/session";
 
-const PROTECTED_ROUTES = ["/dashboard", "/expenses", "/transactions", "/insights", "/settings"];
+const PROTECTED_ROUTES = ["/dashboard", "/expenses", "/transactions", "/insights", "/settings", "/pricing"];
 const AUTH_ROUTES = ["/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
