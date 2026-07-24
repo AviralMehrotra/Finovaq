@@ -10,6 +10,7 @@ interface NavbarProps {
   user: {
     name: string;
     email: string;
+    plan?: string;
   } | null;
 }
 
@@ -44,6 +45,7 @@ export default function Navbar({ user }: NavbarProps) {
   };
 
   const displayName = user?.name || "User";
+  const isPro = user?.plan === "PRO";
 
   return (
     <header className="h-16 border-b border-slate-200/60 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/20 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between px-8">
@@ -123,8 +125,12 @@ export default function Navbar({ user }: NavbarProps) {
             <p className="text-sm font-bold text-slate-900 dark:text-white leading-none">
               {displayName}
             </p>
-            <p className="text-[10px] font-semibold text-primary mt-0.5">
-              Premium User
+            <p className="text-[10px] font-extrabold tracking-wider mt-0.5">
+              {isPro ? (
+                <span className="text-accent">PRO PLAN ★</span>
+              ) : (
+                <span className="text-slate-400 dark:text-zinc-500 uppercase">FREE TIER</span>
+              )}
             </p>
           </div>
           <Avatar className="h-9 w-9 border border-slate-200 dark:border-zinc-800">

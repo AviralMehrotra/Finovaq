@@ -8,15 +8,21 @@ datasource db {
 }
 
 model User {
-  id         String     @id @default(cuid())
-  email      String     @unique
-  name       String
-  createdAt  DateTime   @default(now())
-  password   String
-  currency   String     @default("USD")
-  budgets    Budget[]
-  expenses   Expense[]
-  categories Category[]
+  id                     String     @id @default(cuid())
+  email                  String     @unique
+  name                   String
+  createdAt              DateTime   @default(now())
+  password               String
+  currency               String     @default("USD")
+  plan                   String     @default("FREE")
+  subscriptionStatus     String     @default("INACTIVE")
+  razorpayCustomerId     String?
+  razorpaySubscriptionId String?
+  monthlyImportCount     Int        @default(0)
+  lastImportResetDate    DateTime   @default(now())
+  budgets                Budget[]
+  expenses               Expense[]
+  categories             Category[]
 }
 
 model Category {

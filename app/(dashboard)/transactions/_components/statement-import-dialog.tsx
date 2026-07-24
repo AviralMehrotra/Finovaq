@@ -12,7 +12,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { FileUp, Lock, Check, Loader2, AlertCircle, RefreshCw, Landmark, Trash2 } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
-import { predictCategoryAction, createExpensesBulkAction } from "@/app/actions/expense";
+import {
+  predictCategoryAction,
+  createExpensesBulkAction,
+} from "@/app/actions/expense";
+import {
+  getUserSubscriptionStatusAction,
+  checkAndUpdateImportUsageAction,
+  createRazorpayOrderAction,
+  upgradeUserToProAction,
+  UserSubscriptionStatus,
+} from "@/app/actions/subscription";
 import { getParserForStatement } from "@/lib/parsers";
 import { PDFGroupedLine } from "@/lib/parsers/types";
 
@@ -54,6 +64,10 @@ export default function StatementImportDialog({
   // PDF.js script state
   const [pdfjsLoaded, setPdfjsLoaded] = useState(false);
 
+  // Subscription state
+  const [subStatus, setSubStatus] = useState<UserSubscriptionStatus | null>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
   // Upload state flow
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
@@ -72,8 +86,16 @@ export default function StatementImportDialog({
   const pdfDataRef = useRef<ArrayBuffer | null>(null);
   const passwordCallbackRef = useRef<((password: string) => void) | null>(null);
 
-  // Category fallback ID (find "Other" category, or default to first category)
+  // Category fallback ID
   const otherCategory = categories.find((c) => c.name.toLowerCase() === "other") || categories[0];
+
+  // Load subscription status on mount/open
+  const loadSubStatus = async () => {
+    const res = await getUserSubscriptionStatusAction();
+    if (res.success && res.status) {
+      setSubStatus(res.status);
+    }
+  };
 
   const handlePdfjsLoad = () => {
     if (typeof window !== "undefined" && (window as any).pdfjsLib) {
@@ -97,20 +119,46 @@ export default function StatementImportDialog({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      // Windows sometimes reports an empty MIME type for PDFs — fall back to extension check
-      const isPdf =
-        selectedFile.type === "application/pdf" ||
-        selectedFile.name.toLowerCase().endsWith(".pdf");
-      if (!isPdf) {
-        toast.error("Please upload a valid PDF bank statement");
-        return;
-      }
-      setFile(selectedFile);
-      processFile(selectedFile);
+    if (!selectedFile) return;
+
+    // Check subscription import quota limit
+    const quotaRes = await checkAndUpdateImportUsageAction();
+    if (!quotaRes.canImport) {
+      toast.error(quotaRes.error || "Free Tier limit reached. Please upgrade to Pro!");
+      setShowUpgradeModal(true);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
     }
+
+    const isPdf =
+      selectedFile.type === "application/pdf" ||
+      selectedFile.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      toast.error("Please upload a valid PDF bank statement");
+      return;
+    }
+    setFile(selectedFile);
+    processFile(selectedFile);
+  };
+
+  const handleUpgradeToPro = async () => {
+    startTransition(async () => {
+      const res = await createRazorpayOrderAction();
+      if (res.success) {
+        // Upgrade user to Pro
+        const upRes = await upgradeUserToProAction(res.orderId);
+        if (upRes.success) {
+          toast.success("Successfully upgraded to PRO Plan! Unlimited imports unlocked.");
+          setShowUpgradeModal(false);
+          loadSubStatus();
+          router.refresh();
+        }
+      } else {
+        toast.error(res.error || "Failed to process payment");
+      }
+    });
   };
 
   // Initiate PDF reading

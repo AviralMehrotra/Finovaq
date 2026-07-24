@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { updateUserAction } from "@/app/actions/auth";
 import { updateBudgetAction } from "@/app/actions/expense";
 import { createCustomCategoryAction, deleteCustomCategoryAction } from "@/app/actions/category";
+import { createRazorpayOrderAction, upgradeUserToProAction } from "@/app/actions/subscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, User, Wallet, Tag, Plus, Trash2 } from "lucide-react";
+import { Loader2, User, Wallet, Tag, Plus, Trash2, CreditCard, Sparkles } from "lucide-react";
 import { COMMON_CURRENCIES } from "@/lib/currency";
 
 interface SettingsFormClientProps {
@@ -18,6 +19,7 @@ interface SettingsFormClientProps {
     name: string;
     email: string;
     currency?: string;
+    plan?: string;
   };
   currentBudgetAmount: number;
   categories: Array<{ id: string; name: string; isCustom: boolean }>;
@@ -32,6 +34,7 @@ export default function SettingsFormClient({
   const [isPendingProfile, startProfileTransition] = useTransition();
   const [isPendingBudget, startBudgetTransition] = useTransition();
   const [isPendingCategory, startCategoryTransition] = useTransition();
+  const [isPendingSub, startSubTransition] = useTransition();
 
   // Profile fields
   const [name, setName] = useState(user.name);
@@ -41,6 +44,21 @@ export default function SettingsFormClient({
 
   // Category Architect fields
   const [newCategoryName, setNewCategoryName] = useState("");
+
+  const handleUpgradePro = () => {
+    startSubTransition(async () => {
+      const res = await createRazorpayOrderAction();
+      if (res.success) {
+        const upRes = await upgradeUserToProAction(res.orderId);
+        if (upRes.success) {
+          toast.success("Successfully upgraded to PRO Plan! Unlimited features unlocked.");
+          router.refresh();
+        }
+      } else {
+        toast.error(res.error || "Failed to process upgrade");
+      }
+    });
+  };
 
   // Budget fields
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
@@ -429,6 +447,64 @@ export default function SettingsFormClient({
               </Button>
             </div>
           </form>
+        </Card>
+
+        {/* Subscription & Billing Card */}
+        <Card className="bg-white dark:bg-zinc-900 border-slate-200/60 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
+          <CardHeader className="p-0 pb-6 border-b border-slate-100 dark:border-zinc-800/80 mb-6 flex flex-row items-center space-x-3">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center">
+              <CreditCard className="h-4.5 w-4.5 text-primary" />
+            </div>
+            <div>
+              <CardTitle className="text-md font-bold text-slate-900 dark:text-white leading-none">
+                Subscription Plan
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                Manage your membership tier and features
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <div className="space-y-4">
+            <div className="p-4 bg-slate-50 dark:bg-zinc-950/50 border border-slate-200/60 dark:border-zinc-800 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">Current Plan:</span>
+                <span className={`text-xs font-black uppercase px-2.5 py-1 rounded-lg ${
+                  user.plan === "PRO"
+                    ? "bg-accent/10 text-accent border border-accent/20"
+                    : "bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
+                }`}>
+                  {user.plan === "PRO" ? "PRO PLAN ★" : "FREE TIER"}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed font-medium pt-1">
+                {user.plan === "PRO"
+                  ? "Unlimited statement imports, AI auto-categorization, custom categories, & priority support enabled."
+                  : "Free plan includes up to 2 statement imports per month & basic expense tracking."}
+              </p>
+            </div>
+
+            {user.plan !== "PRO" && (
+              <Button
+                type="button"
+                onClick={handleUpgradePro}
+                disabled={isPendingSub}
+                className="w-full h-11 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl text-xs shadow-md shadow-primary/10 transition-all flex items-center justify-center gap-1.5"
+              >
+                {isPendingSub ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Processing Payment...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Upgrade to PRO — {user.currency === "INR" ? "₹299/mo" : "$5/mo"}</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </Card>
       </div>
     </div>
