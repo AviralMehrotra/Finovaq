@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma" alt="Prisma" />
   <img src="https://img.shields.io/badge/PostgreSQL-Neon-00E5BF?style=flat-square&logo=postgresql" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/License-AGPL-green?style=flat-square" alt="AGPL License" />
 </p>
 
 ---
@@ -580,7 +580,7 @@ Everything in Free, plus:
 
 ## License
 
-This project is licensed under the **GPL v3 License** — see the [LICENSE](./LICENSE) file for details.
+This project is licensed under the **GNU Affero General Public License v3 License** — see the [LICENSE](./LICENSE) file for details.
 
 ---
 
