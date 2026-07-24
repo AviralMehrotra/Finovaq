@@ -17,13 +17,8 @@ export interface CategorizeResult {
   isCustomRule?: boolean;
 }
 
-// Use ML_API_URL (no NEXT_PUBLIC_ prefix) — this service is server-side only.
-// The URL is intentionally not exposed to the client bundle.
-const ML_API_URL = process.env.ML_API_URL;
-if (!ML_API_URL) {
-  throw new Error(
-    "[prediction.service] ML_API_URL is not configured. Set it in your environment variables."
-  );
+function getMlApiUrl(): string {
+  return process.env.ML_API_URL || process.env.NEXT_PUBLIC_ML_API_URL || "http://127.0.0.1:8000";
 }
 
 /**
@@ -91,7 +86,7 @@ export async function categorizeTransaction(
   customRules?: Record<string, string>
 ): Promise<CategorizeResult> {
   try {
-    const response = await fetch(`${ML_API_URL}/predict`, {
+    const response = await fetch(`${getMlApiUrl()}/predict`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -142,7 +137,7 @@ export async function categorizeBatchTransactions(
       })),
     };
 
-    const response = await fetch(`${ML_API_URL}/predict-batch`, {
+    const response = await fetch(`${getMlApiUrl()}/predict-batch`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
